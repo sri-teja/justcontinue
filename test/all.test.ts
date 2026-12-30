@@ -311,3 +311,46 @@ test('ignored folders are never saved or loaded, and old notes about them are de
 test('version matches package.json', () => {
   assert.equal(JSON.parse(readFileSync('package.json', 'utf8')).version, VERSION);
 });
+
+test('a finished turn is not reported as cut off when the client writes a last line after the hook', () => {
+  const ev = (payload: object, ms: number) => ({ type: 'event_msg', payload, ...at(ms) });
+  const codex = [ev({ type: 'task_started' }, -9000), ev({ type: 'user_message', message: 'Add a cart' }, -9000), ev({ type: 'agent_message', message: 'Cart added.' }, -5000)];
+  const p = jsonl('done.jsonl', codex);
+  runHook('codex', { hook_event_name: 'Stop', session_id: 'done', transcript_path: p, cwd: repo });
+  jsonl('done.jsonl', [...codex, ev({ type: 'task_complete' }, 1000)]);
+  assert.match(start('claude', repo)!.hookSpecificOutput.additionalContext, /last turn finished/);
+  jsonl('done.jsonl', [...codex, ev({ type: 'task_complete' }, 1000), ev({ type: 'task_started' }, 2000)]);
+  assert.match(start('claude', repo)!.hookSpecificOutput.additionalContext, /middle of a turn/);
+});
+
+test('the same holds for Claude', () => {
+  const said = (text: string, stop_reason: string, ms: number) => ({ type: 'assistant', message: { content: [{ type: 'text', text }], stop_reason }, ...at(ms) });
+  const p = jsonl('cd.jsonl', [user('Add a cart', at(-9000))]);
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'cd', transcript_path: p, cwd: repo, last_assistant_message: 'Cart added.' });
+  jsonl('cd.jsonl', [user('Add a cart', at(-9000)), said('Cart added.', 'end_turn', 1000)]);
+  assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, /last turn finished/);
+  jsonl('cd.jsonl', [user('Add a cart', at(-9000)), said('Working on it', 'tool_use', 1000)]);
+  assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, /middle of a turn/);
+});
+
+test('a parent folder picks up work from the projects inside it, and rules are pointed to', () => {
+  const second = join(dir, 'blog');
+  execFileSync('git', ['init', '-q', second]);
+  runHook('claude', { hook_event_name: 'UserPromptSubmit', session_id: 'b1', cwd: second, prompt: 'Write the post' });
+  writeFileSync(join(dir, 'CLAUDE.md'), 'Use tabs.');
+  writeFileSync(join(repo, 'CLAUDE.md'), 'Run tests.');
+  hitLimit();
+  const out = start('codex', dir)!;
+  assert.match(out.systemMessage!, /Fix the login/);
+  const text = out.hookSpecificOutput.additionalContext;
+  assert.ok(text.includes(`- ${join(dir, 'CLAUDE.md')}`) && text.includes(`- ${join(repo, 'CLAUDE.md')}`));
+  assert.doesNotMatch(text, /Use tabs/);
+  assert.match(text, /Other recent chats[\s\S]*Write the post/);
+  // Continuing from the parent keeps the work under its own project.
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'p1', cwd: dir, prompt: 'continue' });
+  assert.equal(list().find((c) => c.id === 'codex-p1')!.root, repo);
+  // A folder whose name only starts the same is not a parent.
+  const near = repo.slice(0, -1);
+  mkdirSync(near);
+  assert.equal(start('codex', near)!.systemMessage, undefined);
+});

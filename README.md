@@ -16,7 +16,11 @@ Your unfinished work moves with you: what you asked for, what's done, what faile
 2. **While you work**, a short note is saved after every turn. If a turn is cut off by a limit, a crash or Esc, the note is brought up to date from the session file when the next client opens.
 3. **When you switch**, open the other client in the same project and say "continue".
 
+It also works from a parent folder that holds several projects, such as `~/code`.
+
 Opened it somewhere else? Name the task: "continue the login fix". Codex or Claude finds it in your recent work.
+
+The two clients read different instruction files (`CLAUDE.md` and `AGENTS.md`), so the notes also say where yours are, including ones in parent folders.
 
 Nothing starts by itself. The next client gets the notes, and waits until you ask.
 

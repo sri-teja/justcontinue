@@ -108,7 +108,10 @@ function readClaude(path: string): Session {
   for (const row of rows(path)) {
     if (row.type === 'custom-title' && row.customTitle) s.title = String(row.customTitle);
     if (row.isSidechain) continue;
-    if (row.type === 'user' || row.type === 'assistant') s.lastAt = Date.parse(row.timestamp) || s.lastAt;
+    if (row.type === 'user' || row.type === 'assistant') {
+      s.lastAt = Date.parse(row.timestamp) || s.lastAt;
+      s.ended = row.type === 'assistant' && !row.isApiErrorMessage && row.message?.stop_reason === 'end_turn';
+    }
 
     if (row.type === 'user') {
       const content = row.message?.content;
@@ -187,7 +190,11 @@ function readCodex(path: string): Session {
     if (row.type !== 'event_msg') continue;
     if (p.type !== 'thread_settings_applied') s.lastAt = Date.parse(row.timestamp) || s.lastAt;
 
-    if (p.type === 'task_started') s.limitReached = false;
+    if (p.type === 'task_started') {
+      s.limitReached = false;
+      s.ended = false;
+    }
+    if (p.type === 'task_complete') s.ended = true;
     if (p.type === 'user_message') pushNew(legacy.requests, userText(String(p.message ?? '')));
     if (p.type === 'agent_message') pushNew(legacy.replies, String(p.message ?? '').trim());
     if (p.type === 'token_count' && p.rate_limits) {

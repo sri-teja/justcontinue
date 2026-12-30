@@ -44,13 +44,15 @@ export interface Session {
   limitReached: boolean;
   /** Id of the saved work this session loaded through the MCP server. */
   loadedId?: string;
+  /** The session file says the last turn finished normally. */
+  ended?: boolean;
   /** When something last happened in the conversation, in milliseconds. */
   lastAt?: number;
   /** Started by the client itself (a reviewer or helper), not by the user. */
   internal: boolean;
 }
 
-export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns' | 'lastAt' | 'loadedId'> {
+export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns' | 'lastAt' | 'loadedId' | 'ended'> {
   version: 1;
   id: string;
   client: Client;

@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, parse } from 'node:path';
+import { basename, dirname, isAbsolute, join, sep } from 'node:path';
 
-import type { Command, Folder } from './types.ts';
+import type { Client, Command, Folder } from './types.ts';
 
 export interface Project {
   /** Same for every worktree and subfolder of a repository. Null for places like the home folder. */
@@ -44,8 +44,26 @@ export function findProject(cwd: string): Project {
     const branch = git(here, ['symbolic-ref', '--short', '-q', 'HEAD']);
     return { id: commonDir, name: basename(main), root: real(top), ...(branch && { branch }) };
   }
-  const general = here === real(homedir()) || here === parse(here).root;
+  // The home folder and everything above it hold too much to count as one project.
+  const general = (real(homedir()) + sep).startsWith(here.endsWith(sep) ? here : here + sep);
   return { id: general ? null : here, name: basename(here) || here, root: here };
+}
+
+const RULE_FILES: Record<Client, string[]> = {
+  claude: ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'],
+  codex: ['AGENTS.md'],
+};
+
+/** Instruction files one client reads by itself and the other does not, from each folder up to the home folder. */
+export function ruleFiles(client: Client, roots: string[]): string[] {
+  const home = real(homedir());
+  const found = new Set<string>();
+  for (const root of roots) {
+    for (let dir = root; dir !== home && dir !== dirname(dir); dir = dirname(dir)) {
+      for (const name of RULE_FILES[client]) if (existsSync(join(dir, name))) found.add(join(dir, name));
+    }
+  }
+  return [...found];
 }
 
 export function changedFiles(root: string): string[] {

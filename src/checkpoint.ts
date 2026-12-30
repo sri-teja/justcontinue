@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
-import { relative, isAbsolute } from 'node:path';
+import { relative, isAbsolute, sep } from 'node:path';
 import { CLIENT_NAMES, type Checkpoint, type Client, type Origin, type Session, type Status, type Turn } from './types.ts';
-import { changedFiles, findProject, otherFolders } from './project.ts';
+import { changedFiles, findProject, otherFolders, ruleFiles } from './project.ts';
 import { readSession } from './read.ts';
 import { checkpointId, list, touchesIgnored } from './store.ts';
 import { clip, oneLine, redact } from './text.ts';
@@ -107,7 +107,7 @@ export function refresh(c: Checkpoint): Checkpoint {
         client: c.client,
         sessionId: c.id.slice(c.client.length + 1),
         cwd: c.cwd,
-        status: session.limitReached ? 'limit' : 'working',
+        status: session.limitReached ? 'limit' : session.ended ? 'turn_done' : 'working',
         session,
         transcript: c.transcript,
         ...(c.origin && { origin: c.origin }),
@@ -134,10 +134,16 @@ const STATUS_TEXT: Record<Status, string> = {
   turn_done: 'last turn finished',
 };
 
+/** Same project, one it also worked in, or any project inside a plain parent folder such as ~/code. */
+function belongs(c: Checkpoint, projectId: string): boolean {
+  const roots = [c.root, ...(c.folders ?? []).map((f) => f.root)];
+  return c.projectId === projectId || (c.folders ?? []).some((f) => f.id === projectId) || roots.some((r) => r.startsWith(projectId + sep));
+}
+
 /** Work in this project that the other client touched last. */
 export function autoLoad(all: Checkpoint[], client: Client, projectId: string | null, now = Date.now()): Checkpoint | undefined {
   if (!projectId) return undefined;
-  const newest = all.find((c) => c.projectId === projectId || c.folders?.some((f) => f.id === projectId));
+  const newest = all.find((c) => belongs(c, projectId));
   if (!newest || newest.client === client) return undefined;
   return now - Date.parse(newest.updatedAt) < 24 * HOUR ? newest : undefined;
 }
@@ -151,14 +157,14 @@ export function recent(all: Checkpoint[], client: Client | undefined, now = Date
 
 export function renderList(items: Checkpoint[], now = Date.now()): string {
   return items
-    .map((c) => `- [${c.id}] "${c.title}" in ${c.projectName} (${CLIENT_NAMES[c.client]}, ${ago(c.updatedAt, now)}, ${STATUS_TEXT[c.status]})`)
+    .map((c) => `- [${c.id}] "${c.title}" in ${[c.projectName, ...(c.folders ?? []).map((f) => f.name)].join(', ')} (${CLIENT_NAMES[c.client]}, ${ago(c.updatedAt, now)}, ${STATUS_TEXT[c.status]})`)
     .join('\n');
 }
 
 /** Other chats about the same project, in case the newest is not the one the user means. */
-export function siblings(all: Checkpoint[], chosen: Checkpoint, client: Client, now = Date.now()): Checkpoint[] {
+export function siblings(all: Checkpoint[], chosen: Checkpoint, client: Client, openedId: string | null, now = Date.now()): Checkpoint[] {
   return all
-    .filter((c) => c.id !== chosen.id && c.id !== chosen.origin?.id && c.projectId === chosen.projectId && c.client !== client)
+    .filter((c) => c.id !== chosen.id && c.id !== chosen.origin?.id && c.client !== client && (c.projectId === chosen.projectId || (openedId !== null && belongs(c, openedId))))
     .filter((c) => now - Date.parse(c.updatedAt) < 24 * HOUR)
     .slice(0, 3);
 }
@@ -192,6 +198,8 @@ export function renderWork(c: Checkpoint, hereRoot: string, budget = 7500, now =
   parts.push(`Latest from the user${shown > 1 ? ' (newest last)' : ''}:\n${c.requests.slice(-shown).map((r) => `- ${quote(clip(r, per / shown))}`).join('\n')}`);
   const reply = c.replies.at(-1);
   if (reply) parts.push(`Last thing ${from} said:\n  ${quote(clip(reply, c.reports ? per * 0.7 : per * 1.5))}`);
+  const rules = ruleFiles(c.client, [c.root, ...(c.folders ?? []).map((f) => f.root)]);
+  if (rules.length) parts.push(`The user's own instruction files, which ${from} loads by itself. Read them before changing anything:\n${rules.map((r) => `- ${r}`).join('\n')}`);
   if (c.folders?.length) {
     const lines = c.folders.map((f) => {
       const changes = changedFiles(f.root);

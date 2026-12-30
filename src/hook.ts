@@ -35,7 +35,7 @@ function onStart(client: Client, input: HookInput, cwd: string): HookOutput | nu
   if (isIgnored([cwd, project.root, project.id])) return null;
   const work = autoLoad(all, client, project.id);
   if (work) {
-    const others = siblings(all, work, client);
+    const others = siblings(all, work, client, project.id);
     const more = others.length ? `\n\nOther recent chats about this project. If the user means one of these, call the justcontinue load_work tool with its id:\n${renderList(others)}` : '';
     return {
       systemMessage: `Justcontinue: "${work.title}" from ${CLIENT_NAMES[work.client]}, ${ago(work.updatedAt)}. Say "continue" to pick it up.`,
