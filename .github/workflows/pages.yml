@@ -12,6 +12,8 @@ concurrency:
   group: pages
 jobs:
   deploy:
+    # Skipped until GitHub Pages is switched on for the repository.
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages
