@@ -78,7 +78,7 @@ function repoRoot(path: string): string | null {
 }
 
 /** Sessions often work outside the folder they were opened in, so look at where commands ran and files changed. */
-export function otherFolders(commands: Command[], files: string[], openedId: string | null, max = 3): Folder[] {
+export function otherFolders(commands: Command[], files: string[], openedId: string | null, max = 3, minUses = 2): Folder[] {
   const uses = new Map<string, number>();
   const count = (path: string, weight: number) => {
     const p = path.replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, homedir());
@@ -98,7 +98,7 @@ export function otherFolders(commands: Command[], files: string[], openedId: str
     if (root && !temp.some((t) => root.startsWith(t + '/'))) roots.set(root, (roots.get(root) ?? 0) + n);
   }
   return [...roots]
-    .filter(([, n]) => n >= 2)
+    .filter(([, n]) => n >= minUses)
     .sort((a, b) => b[1] - a[1])
     .slice(0, max + 1)
     .map(([root]) => findProject(root))

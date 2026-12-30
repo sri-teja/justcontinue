@@ -39,6 +39,9 @@ export function buildCheckpoint({ client, sessionId, cwd, status, session, trans
   const safe = (t: string, max: number) => clip(redact(t), max);
   const reports = bestReports(session.turns);
   const folders = otherFolders(session.commands, session.files, project.id);
+  // Commands that don't name a folder ran in the opened one, so ask for a clear share of the latest ones.
+  const latest = session.commands.slice(-30);
+  const active = latest.length ? otherFolders(latest, [], project.id, 1, Math.max(2, latest.length * 0.4))[0] : undefined;
   if (origin?.root && opened.id && opened.id !== project.id && !folders.some((f) => f.id === opened.id)) {
     folders.push({ id: opened.id, name: opened.name, root: opened.root });
   }
@@ -63,6 +66,7 @@ export function buildCheckpoint({ client, sessionId, cwd, status, session, trans
     replies: session.replies.slice(-1).map((r) => safe(r, 3000)),
     ...(reports.length && { reports: reports.map((r) => safe(r, 3000)) }),
     ...(folders.length && { folders }),
+    ...(active && folders.some((f) => f.root === active.root) && { activeRoot: active.root }),
     ...(session.summary && { summary: safe(session.summary, 5000) }),
     files: session.files.slice(-20),
     commands: session.commands.slice(-8).map((c) => ({
@@ -155,9 +159,14 @@ export function recent(all: Checkpoint[], client: Client | undefined, now = Date
     .slice(0, max);
 }
 
+function placeNames(c: Checkpoint): string {
+  const names = [{ name: c.projectName, root: c.root }, ...(c.folders ?? [])];
+  return names.sort((a, b) => Number(b.root === c.activeRoot) - Number(a.root === c.activeRoot)).map((f) => f.name).join(', ');
+}
+
 export function renderList(items: Checkpoint[], now = Date.now()): string {
   return items
-    .map((c) => `- [${c.id}] "${c.title}" in ${[c.projectName, ...(c.folders ?? []).map((f) => f.name)].join(', ')} (${CLIENT_NAMES[c.client]}, ${ago(c.updatedAt, now)}, ${STATUS_TEXT[c.status]})`)
+    .map((c) => `- [${c.id}] "${c.title}" in ${placeNames(c)} (${CLIENT_NAMES[c.client]}, ${ago(c.updatedAt, now)}, ${STATUS_TEXT[c.status]})`)
     .join('\n');
 }
 
@@ -183,14 +192,16 @@ export function renderWork(c: Checkpoint, hereRoot: string, budget = 7500, now =
   const per = Math.floor(budget / 6);
   const quote = (t: string) => t.replace(/\n/g, '\n  ');
 
+  const active = c.folders?.find((f) => f.root === c.activeRoot);
+  const place = `${c.projectName}, folder ${c.root}${live.branch ? `, branch ${live.branch}` : ''}`;
   const head = [
     `Unfinished work from ${from}: "${c.title}"`,
     `Saved ${ago(c.updatedAt, now)}; ${STATUS_TEXT[c.status]}.`,
-    `Project: ${c.projectName}, folder ${c.root}${live.branch ? `, branch ${live.branch}` : ''}`,
+    ...(active ? [`Latest work was in: ${active.name}, folder ${active.root}`, `The chat was opened in: ${place}`] : [`Project: ${place}`]),
   ];
   if (c.branch && live.branch && c.branch !== live.branch) head.push(`Note: it was on branch ${c.branch} when this was saved.`);
   const inOther = c.folders?.some((f) => f.root === hereRoot);
-  if (hereRoot !== c.root && !inOther) head.push(`This session is in a different folder (${hereRoot}). Work in the project folder above, and tell the user to reopen there if you lack access.`);
+  if (hereRoot !== c.root && !inOther) head.push(`This session is in a different folder (${hereRoot}). Work in the folder named above, and tell the user to reopen there if you lack access.`);
 
   const parts: string[] = [];
   // "yes" or "continue" means little alone, so show what came before it too.

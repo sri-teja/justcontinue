@@ -213,6 +213,7 @@ test('work done in another repository through shell commands is found', () => {
   ]);
   runHook('claude', { hook_event_name: 'Stop', session_id: 'two', transcript_path: p, cwd: repo });
   assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, new RegExp(`other projects.*\\n- .*${here}`));
+  assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, new RegExp(`Latest work was in: .*${here}\\nThe chat was opened in: shop`));
   assert.ok(start('codex', here)!.systemMessage, 'opening the other project loads it too');
 });
 
@@ -353,4 +354,13 @@ test('a parent folder picks up work from the projects inside it, and rules are p
   const near = repo.slice(0, -1);
   mkdirSync(near);
   assert.equal(start('codex', near)!.systemMessage, undefined);
+});
+
+test('a brief visit to another project does not make it the main one', () => {
+  const here = process.cwd();
+  const cmd = (i: number, command: string) => assistant([{ type: 'tool_use', id: `v${i}`, name: 'Bash', input: { command } }]);
+  const p = jsonl('visit.jsonl', [user('Fix it'), cmd(1, `cd ${here}`), cmd(2, `cd ${here}`), ...Array.from({ length: 10 }, (_, i) => cmd(i + 3, 'npm test'))]);
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'visit', transcript_path: p, cwd: repo });
+  assert.equal(list()[0]!.activeRoot, undefined);
+  assert.equal(list()[0]!.folders!.length, 1);
 });

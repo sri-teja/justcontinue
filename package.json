@@ -1,6 +1,6 @@
 {
   "name": "justcontinue",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hit your limit in Claude Code? Open Codex and say continue. Moves unfinished work between coding agents, locally.",
   "license": "MIT",
   "type": "module",

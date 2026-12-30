@@ -68,6 +68,8 @@ export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 
   /** The most useful progress reports from the whole session, oldest first. */
   reports?: string[];
   folders?: Folder[];
+  /** Root of the other project where most of the latest work happened, if it was not the opened one. */
+  activeRoot?: string;
   /** Set when this session picked up another one, so the goal survives several handoffs. */
   origin?: Origin;
 }
