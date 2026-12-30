@@ -1,10 +1,10 @@
 import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENT_NAMES, type Client, type Session, type Status } from './types.ts';
-import { ago, asksToContinue, autoLoad, buildCheckpoint, currentWork, originFrom, recent, renderList, renderWork } from './checkpoint.ts';
+import { ago, asksToContinue, autoLoad, buildCheckpoint, currentWork, originFrom, recent, renderList, renderWork, siblings } from './checkpoint.ts';
 import { findProject } from './project.ts';
 import { emptySession, readSession, userText } from './read.ts';
-import { checkpointId, dataDir, find, isPaused, save } from './store.ts';
+import { checkpointId, dataDir, find, forget, isIgnored, isPaused, save, touchesIgnored } from './store.ts';
 
 interface HookInput {
   hook_event_name?: string;
@@ -32,13 +32,16 @@ function onStart(client: Client, input: HookInput, cwd: string): HookOutput | nu
   if (input.source && !['startup', 'clear'].includes(input.source)) return null;
   const all = currentWork();
   const project = findProject(cwd);
+  if (isIgnored([cwd, project.root, project.id])) return null;
   const work = autoLoad(all, client, project.id);
   if (work) {
+    const others = siblings(all, work, client);
+    const more = others.length ? `\n\nOther recent chats about this project. If the user means one of these, call the justcontinue load_work tool with its id:\n${renderList(others)}` : '';
     return {
       systemMessage: `Justcontinue: "${work.title}" from ${CLIENT_NAMES[work.client]}, ${ago(work.updatedAt)}. Say "continue" to pick it up.`,
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
-        additionalContext: `${RULES}\nIf the user says "continue", say in one or two lines where things stand, then carry on from there. If they ask where things stand, answer from these notes and check the folders they name.\n\n${renderWork(work, project.root)}`,
+        additionalContext: `${RULES}\nIf the user says "continue", say in one or two lines where things stand, then carry on from there. If they ask where things stand, answer from these notes and check the folders they name.\n\n${renderWork(work, project.root)}${more}`,
       },
     };
   }
@@ -78,13 +81,21 @@ function onSave(client: Client, input: HookInput, cwd: string, status: Status): 
   if (status === 'turn_done' && last && session.replies.at(-1) !== last) session.replies.push(last);
 
   let origin = saved?.origin;
+  const here = findProject(cwd).id;
   if (!saved && session.requests.length === 1 && asksToContinue(session.requests[0]!)) {
-    const earlier = autoLoad(currentWork(), client, findProject(cwd).id);
-    if (earlier) origin = originFrom(earlier);
+    const earlier = autoLoad(currentWork(), client, here);
+    if (earlier) origin = originFrom(earlier, here);
+  }
+  if (session.loadedId && session.loadedId !== origin?.id) {
+    const loaded = find(session.loadedId);
+    if (loaded) origin = originFrom(loaded, here);
   }
 
   const checkpoint = buildCheckpoint({ client, sessionId: input.session_id, cwd, status, session, ...(path && { transcript: path }), ...(origin && { origin }) });
-  if (checkpoint) save(checkpoint);
+  if (!checkpoint) return;
+  // A chat that touched an ignored folder may quote from it, so the whole chat is left out.
+  if (touchesIgnored(checkpoint)) forget([checkpoint.id]);
+  else save(checkpoint);
 }
 
 export function runHook(client: Client, input: HookInput): HookOutput | null {

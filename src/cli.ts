@@ -1,12 +1,13 @@
-#!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { currentWork, renderList, renderWork } from './checkpoint.ts';
 import { logError, runHook } from './hook.ts';
 import { serve } from './mcp.ts';
 import { describe, findClients, install, uninstall } from './setup.ts';
-import { dataDir, isPaused, setPaused } from './store.ts';
+import { dataDir, forget, ignored, isPaused, setIgnored, setPaused } from './store.ts';
 import type { Client } from './types.ts';
+import { VERSION } from './version.ts';
 
 const HELP = `justcontinue: hit your limit in one coding agent, continue in another.
 
@@ -14,6 +15,9 @@ const HELP = `justcontinue: hit your limit in one coding agent, continue in anot
   status                     show saved work
   show <id>                  show exactly what the next client would get
   pause | resume             stop or restart saving and loading
+  ignore [folder]            never save or load work in a folder (default: this one)
+  unignore [folder]          undo that
+  forget <id> | --all        delete saved notes
   uninstall [--yes]          remove the hooks and MCP server
 
 Everything stays on this computer, in ${dataDir()}`;
@@ -62,6 +66,7 @@ async function main(): Promise<void> {
     }
     case 'status': {
       if (isPaused()) console.log('Paused. Run "justcontinue resume" to start again.');
+      for (const f of ignored()) console.log(`Ignoring ${f}`);
       return console.log(renderList(currentWork().slice(0, 10)) || 'No saved work yet.');
     }
     case 'show': {
@@ -73,8 +78,24 @@ async function main(): Promise<void> {
     case 'resume':
       setPaused(command === 'pause');
       return console.log(command === 'pause' ? 'Paused.' : 'Saving again.');
+    case 'ignore':
+    case 'unignore': {
+      const folder = resolve(args[0] ?? '.');
+      const gone = setIgnored(folder, command === 'ignore');
+      if (command === 'unignore') return console.log(`Saving again in ${folder}.`);
+      return console.log(`Ignoring ${folder} and everything inside it.${gone ? ` Deleted ${gone} saved note${gone > 1 ? 's' : ''} about it.` : ''}`);
+    }
+    case 'forget': {
+      if (!args[0]) throw new Error('Say which one: "justcontinue forget <id>", or --all.');
+      const n = forget(args[0] === '--all' ? undefined : [args[0]]);
+      return console.log(`Deleted ${n} saved note${n === 1 ? '' : 's'}.`);
+    }
+    case '--version':
+    case '-v':
+      return console.log(VERSION);
     default:
       console.log(HELP);
+      if (command && !['help', '--help', '-h'].includes(command)) process.exitCode = 1;
   }
 }
 

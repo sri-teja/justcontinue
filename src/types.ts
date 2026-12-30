@@ -42,13 +42,15 @@ export interface Session {
   commands: Command[];
   plan: PlanStep[];
   limitReached: boolean;
+  /** Id of the saved work this session loaded through the MCP server. */
+  loadedId?: string;
   /** When something last happened in the conversation, in milliseconds. */
   lastAt?: number;
   /** Started by the client itself (a reviewer or helper), not by the user. */
   internal: boolean;
 }
 
-export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns' | 'lastAt'> {
+export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns' | 'lastAt' | 'loadedId'> {
   version: 1;
   id: string;
   client: Client;
@@ -69,6 +71,9 @@ export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 
 }
 
 export interface Origin {
+  id?: string;
+  /** Folder of the original work, when this session was opened somewhere else. */
+  root?: string;
   title: string;
   requests: string[];
 }

@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline';
 import type { Client } from './types.ts';
 import { autoLoad, currentWork, recent, renderList, renderWork } from './checkpoint.ts';
 import { findProject } from './project.ts';
+import { VERSION } from './version.ts';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -41,7 +42,7 @@ export function callTool(name: string, args: { id?: string }, client: Client | u
       ? all.find((c) => c.id === args.id)
       : ((client && autoLoad(all, client, here.id)) ?? recent(all, client, Date.now(), 1)[0]);
     if (!work) return args.id ? `No saved work with id ${args.id}. Call list_recent_work.` : 'No recent work from other sessions.';
-    return renderWork(work, here.root, 12_000);
+    return `Work id: ${work.id}\n${renderWork(work, here.root, 12_000)}`;
   }
   throw new Error(`Unknown tool: ${name}`);
 }
@@ -55,7 +56,7 @@ export function handle(msg: any, client: Client | undefined, cwd: string): objec
       return reply({
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'justcontinue', version: '0.0.1' },
+        serverInfo: { name: 'justcontinue', version: VERSION },
         instructions: INSTRUCTIONS,
       });
     }

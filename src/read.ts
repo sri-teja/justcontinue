@@ -83,6 +83,12 @@ function touch(files: string[], path: unknown): void {
   files.push(path);
 }
 
+/** The first line load_work prints, which tells us what this session picked up. */
+function noteLoaded(s: Session, text: string): void {
+  const id = text.match(/^Work id: ([A-Za-z0-9_-]+)$/m)?.[1];
+  if (id) s.loadedId = id;
+}
+
 function planFrom(items: unknown): PlanStep[] | null {
   if (!Array.isArray(items) || !items.length) return null;
   const steps = items
@@ -98,6 +104,7 @@ export function emptySession(): Session {
 function readClaude(path: string): Session {
   const s = emptySession();
   const pending = new Map<string, Command>();
+  const loads = new Set<string>();
   for (const row of rows(path)) {
     if (row.type === 'custom-title' && row.customTitle) s.title = String(row.customTitle);
     if (row.isSidechain) continue;
@@ -112,6 +119,7 @@ function readClaude(path: string): Session {
       if (Array.isArray(content)) {
         for (const b of content) {
           if (b?.type !== 'tool_result') continue;
+          if (loads.has(b.tool_use_id)) noteLoaded(s, textOf(b.content));
           const cmd = pending.get(b.tool_use_id);
           if (cmd && b.is_error) {
             cmd.failed = true;
@@ -148,6 +156,7 @@ function readClaude(path: string): Session {
           s.commands.push(cmd);
           pending.set(b.id, cmd);
         }
+        if (b.name === 'mcp__justcontinue__load_work') loads.add(b.id);
         if (b.name === 'TodoWrite') s.plan = planFrom(input.todos) ?? s.plan;
       }
     }
@@ -196,6 +205,7 @@ function readCodex(path: string): Session {
     }
     if (item.type === 'AgentMessage') reply(s, textOf(item.content).trim());
     if (['FileChange', 'CommandExecution', 'McpToolCall'].includes(item.type)) worked(s);
+    if (item.type === 'McpToolCall' && item.server === 'justcontinue' && item.tool === 'load_work') noteLoaded(s, textOf(item.result?.content));
     if (item.type === 'FileChange') for (const f of Object.keys(item.changes ?? {})) touch(s.files, f);
     if (item.type === 'CommandExecution') {
       const argv: string[] = Array.isArray(item.command) ? item.command : [String(item.command ?? '')];

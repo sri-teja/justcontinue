@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import type { Checkpoint, Client } from './types.ts';
 
 const KEEP_DAYS = 14;
@@ -54,6 +54,50 @@ export function list(now = Date.now()): Checkpoint[] {
     }
   }
   return found.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+}
+
+export function forget(ids?: string[]): number {
+  const all = list().filter((c) => !ids || ids.includes(c.id));
+  for (const c of all) rmSync(join(workDir(), `${c.id}.json`), { force: true });
+  return all.length;
+}
+
+const ignoreFile = () => join(dataDir(), 'ignored.json');
+
+export function ignored(): string[] {
+  try {
+    return JSON.parse(readFileSync(ignoreFile(), 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+function real(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/** True for an ignored folder and everything inside it. */
+export function isIgnored(paths: (string | null | undefined)[], folders = ignored()): boolean {
+  if (!folders.length) return false;
+  return paths.some((p) => p && folders.some((f) => (real(p) + sep).startsWith(f.endsWith(sep) ? f : f + sep)));
+}
+
+export const touchesIgnored = (c: Checkpoint, folders = ignored()) =>
+  isIgnored([c.cwd, c.root, c.projectId, ...(c.folders ?? []).flatMap((f) => [f.root, f.id])], folders);
+
+/** Returns how many saved notes were deleted because they belong to the folder. */
+export function setIgnored(path: string, on: boolean): number {
+  const folder = real(path);
+  const rest = ignored().filter((f) => f !== folder);
+  mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
+  writeFileSync(ignoreFile(), JSON.stringify(on ? [...rest, folder] : rest, null, 2), { mode: 0o600 });
+  if (!on) return 0;
+  const gone = list().filter((c) => touchesIgnored(c)).map((c) => c.id);
+  return gone.length ? forget(gone) : 0;
 }
 
 export const isPaused = () => existsSync(pauseFile());

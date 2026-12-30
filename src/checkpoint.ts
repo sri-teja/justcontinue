@@ -3,7 +3,7 @@ import { relative, isAbsolute } from 'node:path';
 import { CLIENT_NAMES, type Checkpoint, type Client, type Origin, type Session, type Status, type Turn } from './types.ts';
 import { changedFiles, findProject, otherFolders } from './project.ts';
 import { readSession } from './read.ts';
-import { checkpointId, list } from './store.ts';
+import { checkpointId, list, touchesIgnored } from './store.ts';
 import { clip, oneLine, redact } from './text.ts';
 
 const HOUR = 3_600_000;
@@ -33,10 +33,15 @@ export function bestReports(turns: Turn[], max = 2): string[] {
 
 export function buildCheckpoint({ client, sessionId, cwd, status, session, transcript, origin, now = Date.now() }: Input): Checkpoint | null {
   if (session.internal || !session.requests.length) return null;
-  const project = findProject(cwd);
+  const opened = findProject(cwd);
+  // Opened somewhere else but continuing known work: it belongs to that work's project.
+  const project = origin?.root ? findProject(origin.root) : opened;
   const safe = (t: string, max: number) => clip(redact(t), max);
   const reports = bestReports(session.turns);
   const folders = otherFolders(session.commands, session.files, project.id);
+  if (origin?.root && opened.id && opened.id !== project.id && !folders.some((f) => f.id === opened.id)) {
+    folders.push({ id: opened.id, name: opened.name, root: opened.root });
+  }
   const first = session.requests[0]!;
   // The first request usually states the goal; the latest ones hold the decisions.
   const requests = [first, ...session.requests.slice(1).slice(-7)];
@@ -70,9 +75,9 @@ export function buildCheckpoint({ client, sessionId, cwd, status, session, trans
 }
 
 /** What to remember about earlier work when a session starts with "continue". */
-export function originFrom(c: Checkpoint): Origin {
+export function originFrom(c: Checkpoint, openedId: string | null = c.projectId): Origin {
   const all = [...(c.origin?.requests ?? []), ...c.requests];
-  return { title: c.title, requests: [all[0]!, ...all.slice(1).slice(-4)].map((r) => clip(r, 800)) };
+  return { id: c.id, title: c.title, ...(openedId !== c.projectId && { root: c.root }), requests: [all[0]!, ...all.slice(1).slice(-4)].map((r) => clip(r, 800)) };
 }
 
 const CONTINUE = /^(?:(?:please|pls|ok|okay|just|let'?s|can you)[\s,]+)*(?:continue|carry on|keep going|go on|resume|pick up)\b/i;
@@ -117,6 +122,7 @@ export function refresh(c: Checkpoint): Checkpoint {
 /** Saved work, newest first, with the latest few brought up to date. */
 export function currentWork(now = Date.now(), max = 3): Checkpoint[] {
   return list(now)
+    .filter((c) => !touchesIgnored(c))
     .map((c, i) => (i < max && now - Date.parse(c.updatedAt) < 48 * HOUR ? refresh(c) : c))
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
@@ -147,6 +153,14 @@ export function renderList(items: Checkpoint[], now = Date.now()): string {
   return items
     .map((c) => `- [${c.id}] "${c.title}" in ${c.projectName} (${CLIENT_NAMES[c.client]}, ${ago(c.updatedAt, now)}, ${STATUS_TEXT[c.status]})`)
     .join('\n');
+}
+
+/** Other chats about the same project, in case the newest is not the one the user means. */
+export function siblings(all: Checkpoint[], chosen: Checkpoint, client: Client, now = Date.now()): Checkpoint[] {
+  return all
+    .filter((c) => c.id !== chosen.id && c.id !== chosen.origin?.id && c.projectId === chosen.projectId && c.client !== client)
+    .filter((c) => now - Date.parse(c.updatedAt) < 24 * HOUR)
+    .slice(0, 3);
 }
 
 function shortPath(path: string, root: string): string {

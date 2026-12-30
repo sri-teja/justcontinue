@@ -10,7 +10,8 @@ import { handle } from '../src/mcp.ts';
 import { withHooks, withoutHooks } from '../src/setup.ts';
 import { readEnds } from '../src/read.ts';
 import { otherFolders } from '../src/project.ts';
-import { list, setPaused } from '../src/store.ts';
+import { VERSION } from '../src/version.ts';
+import { list, setIgnored, setPaused } from '../src/store.ts';
 import { redact } from '../src/text.ts';
 
 delete process.env.CLAUDE_PROJECT_DIR;
@@ -251,4 +252,62 @@ test('what was said while paused is never picked up later', async () => {
   assert.doesNotMatch(text, /salary/);
   stop();
   assert.doesNotMatch(readFileSync(join(dir, 'data/work/claude-pz.json'), 'utf8'), /salary/);
+});
+
+const loadFrom = (cwd: string, id: string): string =>
+  (handle({ id: 1, method: 'tools/call', params: { name: 'load_work', arguments: { id } } }, 'codex', cwd) as any).result.content[0].text;
+
+test('work continued from another folder is saved under the original project', () => {
+  hitLimit();
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const p = jsonl('mcp.jsonl', [
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: 'continue the login fix' }] } } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'McpToolCall', server: 'justcontinue', tool: 'load_work', result: { content: [{ type: 'text', text: loadFrom(other, 'claude-s1') }] } } } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'AgentMessage', content: [{ type: 'text', text: 'Redirect fixed.' }] } } },
+  ]);
+  runHook('codex', { hook_event_name: 'Stop', session_id: 'm1', transcript_path: p, cwd: other });
+  const c = list().find((x) => x.id === 'codex-m1')!;
+  assert.deepEqual([c.projectName, c.root], ['shop', repo]);
+  assert.match(c.title, /Fix the login redirect/);
+  const text = start('claude', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /Redirect fixed/);
+  assert.match(text, /no localStorage/);
+});
+
+test('the same link is found in Claude session files', () => {
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'c9', cwd: repo, prompt: 'Build the cart' });
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const p = jsonl('cm.jsonl', [
+    user('continue the cart'),
+    assistant([{ type: 'tool_use', id: 'q', name: 'mcp__justcontinue__load_work', input: { id: 'codex-c9' } }]),
+    user([{ type: 'tool_result', tool_use_id: 'q', content: [{ type: 'text', text: loadFrom(other, 'codex-c9') }] }]),
+  ]);
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'm2', transcript_path: p, cwd: other });
+  assert.equal(list().find((x) => x.id === 'claude-m2')!.projectName, 'shop');
+});
+
+test('other recent chats in the project are offered', () => {
+  runHook('claude', { hook_event_name: 'UserPromptSubmit', session_id: 'old', cwd: repo, prompt: 'Write the docs' });
+  hitLimit();
+  const text = start('codex', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /Other recent chats[\s\S]*\[claude-old\] "Write the docs"/);
+});
+
+test('ignored folders are never saved or loaded, and old notes about them are deleted', () => {
+  hitLimit();
+  assert.equal(setIgnored(dir, true), 1);
+  hitLimit();
+  assert.equal(list().length, 0);
+  assert.equal(start('codex', repo), null);
+  setIgnored(dir, false);
+  hitLimit();
+  assert.equal(list().length, 1);
+  // Only whole folder names count.
+  assert.equal(setIgnored(repo.slice(0, -1), true), 0);
+});
+
+test('version matches package.json', () => {
+  assert.equal(JSON.parse(readFileSync('package.json', 'utf8')).version, VERSION);
 });

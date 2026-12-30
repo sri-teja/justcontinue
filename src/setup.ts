@@ -121,7 +121,7 @@ export function describe(targets: Target[]): string {
 
 export function install(targets: Target[]): string[] {
   const here = dirname(fileURLToPath(import.meta.url));
-  if (!existsSync(join(here, 'cli.js'))) throw new Error('Run "npm run build" first, then use dist/cli.js.');
+  if (!existsSync(join(here, 'cli.js'))) throw new Error('Run "npm run build" first, then use dist/bin.cjs.');
   // Read everything first, so a broken file stops us before any change.
   const next = targets.map((t) => ({ t, settings: withHooks(readSettings(t.settings), t.client) }));
   const app = dirname(appCli());
