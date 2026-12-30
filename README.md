@@ -1,5 +1,7 @@
 # Justcontinue
 
+![Claude Code stops at its usage limit. In Codex, the user types "continue" and the work is finished.](https://sri-teja.github.io/justcontinue/og.png)
+
 Hit your limit in Claude Code? Open Codex and say **continue**. It works the other way round too.
 
 ```bash

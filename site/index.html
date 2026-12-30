@@ -10,11 +10,13 @@
 <meta property="og:title" content="Hit your limit? Just continue.">
 <meta property="og:description" content="Move unfinished work between Claude Code and Codex. Free, open source and local.">
 <meta property="og:url" content="https://sri-teja.github.io/justcontinue/">
+<meta property="og:image" content="https://sri-teja.github.io/justcontinue/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script src="copy.js" defer></script>
 </head>
 <body>
@@ -33,13 +35,23 @@
   <section class="wrap" aria-label="Example of a switch">
     <div class="stage">
       <figure class="term">
-        <figcaption>Claude Code</figcaption>
+        <figcaption><i class="dot peach"></i>Claude Code</figcaption>
         <p class="you">Build slugify with tests. German ß becomes ss. Never cut a word in half.</p>
         <p>23 of 25 tests pass. Left to do: the maxLength rule.</p>
         <p class="limit">Usage limit reached</p>
       </figure>
+      <svg class="pass" viewBox="0 0 150 130" aria-hidden="true">
+        <path d="M6 96C34 122 104 122 138 78" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8"/>
+        <path d="M125 80l14-4 1 15" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="rotate(-8 75 52)">
+          <rect x="38" y="10" width="74" height="86" rx="9" fill="#e4f222" stroke="#141414" stroke-width="2.5"/>
+          <path d="M51 30l4 4 8-9M51 50l4 4 8-9" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="57" cy="72" r="5" fill="#fff" stroke="#141414" stroke-width="2.5"/>
+          <path d="M72 30h26M72 50h20M72 72h26" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+      </svg>
       <figure class="term next">
-        <figcaption>Codex</figcaption>
+        <figcaption><i class="dot sky"></i>Codex</figcaption>
         <p class="you">continue</p>
         <p>The last run passed 23 of 25 tests. I’ll check the maxLength cases against your word-dropping rule.</p>
         <p class="ok">All 25 tests pass</p>
@@ -48,32 +60,78 @@
     <p class="small note">From a real test, shortened. The limit was simulated.</p>
   </section>
 
-  <section class="wrap split">
+  <section class="wrap block">
     <h2>One setup, then one word</h2>
     <ol class="steps">
-      <li><h3>Set it up once</h3><p>It finds Claude Code and Codex, shows what it will change, and asks first. Codex also has you approve its hooks.</p></li>
-      <li><h3>Work as usual</h3><p>A short note is saved after every turn. Turns cut off by a limit or a crash are picked up too.</p></li>
-      <li><h3>Switch and say “continue”</h3><p>Open the other one in the same project. From any other folder, name the task: “continue the login fix”.</p></li>
+      <li class="butter">
+        <svg viewBox="0 0 280 150" aria-hidden="true">
+          <rect x="26" y="26" width="94" height="68" rx="10" fill="#fff" stroke="#332606" stroke-width="2.5"/>
+          <rect x="160" y="26" width="94" height="68" rx="10" fill="#fff" stroke="#332606" stroke-width="2.5"/>
+          <path d="M42 48l10 8-10 8M62 66h20M176 48l10 8-10 8M196 66h20" fill="none" stroke="#332606" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M73 94v16c0 10 6 16 16 16h28M207 94v16c0 10-6 16-16 16h-28" fill="none" stroke="#332606" stroke-width="2.5"/>
+          <circle cx="140" cy="126" r="19" fill="#e4f222" stroke="#332606" stroke-width="2.5"/>
+          <path d="M132 126l6 6 11-12" fill="none" stroke="#332606" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3>Set it up once</h3>
+        <p>It finds Claude Code and Codex, shows what it will change, and asks first. Codex also has you approve its hooks.</p>
+      </li>
+      <li class="mint">
+        <svg viewBox="0 0 280 150" aria-hidden="true">
+          <g stroke="#153007" stroke-width="2.5">
+            <rect x="106" y="18" width="96" height="98" rx="10" fill="#c5e5a4" transform="rotate(9 154 67)"/>
+            <rect x="94" y="22" width="96" height="98" rx="10" fill="#dcf0c6" transform="rotate(3 142 71)"/>
+            <rect x="82" y="26" width="96" height="98" rx="10" fill="#fff"/>
+          </g>
+          <path d="M98 48l5 5 9-11M98 72l5 5 9-11" fill="none" stroke="#153007" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="104" cy="100" r="6" fill="#e4f222" stroke="#153007" stroke-width="2.5"/>
+          <path d="M124 48h38M124 72h28M124 100h34" stroke="#153007" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <h3>Work as usual</h3>
+        <p>A short note is saved after every turn. Turns cut off by a limit or a crash are picked up too.</p>
+      </li>
+      <li class="sky">
+        <svg viewBox="0 0 280 150" aria-hidden="true">
+          <path d="M50 34h166a16 16 0 0 1 16 16v36a16 16 0 0 1-16 16h-20l2 22-26-22H50a16 16 0 0 1-16-16V50a16 16 0 0 1 16-16z" fill="#fff" stroke="#0a2641" stroke-width="2.5" stroke-linejoin="round"/>
+          <text x="54" y="76" font-family="Inter, sans-serif" font-size="25" font-weight="500" letter-spacing="-.6" fill="#0a2641">continue</text>
+          <path d="M156 54v28" stroke="#397ef4" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="205" cy="68" r="15" fill="#e4f222" stroke="#0a2641" stroke-width="2.5"/>
+          <path d="M205 76V61m-6 6l6-6 6 6" fill="none" stroke="#0a2641" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h3>Switch and say “continue”</h3>
+        <p>Open the other one in the same project. From any other folder, name the task: “continue the login fix”.</p>
+      </li>
     </ol>
   </section>
 
-  <section class="wrap split">
+  <section class="wrap block">
     <h2>What moves with you</h2>
     <ul class="moves">
-      <li>What you asked for, and the rules you set</li>
-      <li>What’s done and what’s left</li>
-      <li>Commands that failed, and why</li>
-      <li>Files that changed, in every project it touched</li>
+      <li class="lavender"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 8h28a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H24l-10 8v-8h-4a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#fff"/><path d="M14 17h20M14 25h12"/></svg>What you asked for, and the rules you set</li>
+      <li class="mint"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="34" height="37" rx="6" fill="#fff"/><path d="M14 18l3 3 6-7M28 19h7M14 32h.01M20 32h15"/></svg>What’s done and what’s left</li>
+      <li class="peach"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="6" fill="#fff"/><path d="M5 17h38M19 24l9 9m0-9l-9 9"/></svg>Commands that failed, and why</li>
+      <li class="rose"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14a5 5 0 0 1 5-5h9l5 6h14a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" fill="#fff"/><path d="M24 22v11M18.500 27.500h11"/></svg>Files that changed, in every project it touched</li>
     </ul>
   </section>
 
-  <section class="wrap split">
-    <h2>Your chats stay yours</h2>
+  <section class="wrap block">
+    <div class="private">
+    <svg viewBox="0 0 320 250" aria-hidden="true">
+      <g stroke="#3a3272" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="52" y="34" width="216" height="146" rx="14" fill="#fff"/>
+        <path d="M26 180h268l-10 22a10 10 0 0 1-9 6H45a10 10 0 0 1-9-6z" fill="#cfc7fb"/>
+        <path d="M76 62h44M76 80h30" stroke="#938cb7"/>
+        <path d="M138 104V86a22 22 0 0 1 44 0v18" fill="none"/>
+        <rect x="126" y="102" width="68" height="54" rx="10" fill="#e4f222"/>
+        <path d="M160 124v11" stroke-width="5"/>
+      </g>
+    </svg>
     <div class="prose">
+      <h2>Your chats stay yours</h2>
       <p>Notes are kept on your computer and deleted after 14 days. Justcontinue has no server, account or analytics.</p>
       <p>The client you switch to sends the notes to its own AI provider, like the rest of your chat. If that’s not OK for a project, leave it out:</p>
       <pre><code>npx justcontinue ignore ~/work</code></pre>
       <p>Common key formats are hidden before saving, but that can’t catch everything.</p>
+    </div>
     </div>
   </section>
 
