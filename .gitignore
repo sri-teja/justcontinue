@@ -6,5 +6,5 @@ dist/
 *.log
 .DS_Store
 .claude/
-.wrangler/
 *.tgz
+.wrangler/
