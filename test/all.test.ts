@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, test } from 'node:test';
+import { renderWork } from '../src/checkpoint.ts';
+import { runHook } from '../src/hook.ts';
+import { handle } from '../src/mcp.ts';
+import { withHooks, withoutHooks } from '../src/setup.ts';
+import { readEnds } from '../src/read.ts';
+import { otherFolders } from '../src/project.ts';
+import { list, setPaused } from '../src/store.ts';
+import { redact } from '../src/text.ts';
+
+delete process.env.CLAUDE_PROJECT_DIR;
+let dir: string;
+let repo: string;
+beforeEach(() => {
+  dir = realpathSync(mkdtempSync(join(tmpdir(), 'jc-')));
+  process.env.JUSTCONTINUE_HOME = join(dir, 'data');
+  repo = join(dir, 'shop');
+  mkdirSync(join(repo, 'src'), { recursive: true });
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+});
+
+const jsonl = (name: string, rows: object[]) => {
+  const p = join(dir, name);
+  writeFileSync(p, rows.map((r) => JSON.stringify(r)).join('\n') + '\n{"half');
+  return p;
+};
+const user = (content: unknown, extra = {}) => ({ type: 'user', message: { role: 'user', content }, ...extra });
+const assistant = (content: unknown[], extra = {}) => ({ type: 'assistant', message: { role: 'assistant', content }, ...extra });
+
+const claudeFile = () =>
+  jsonl('claude.jsonl', [
+    user('Fix the login redirect. Keep cookies, no localStorage.', { origin: { kind: 'human' } }),
+    user('hidden note', { isMeta: true }),
+    user('<task-notification>x</task-notification>', { origin: { kind: 'task-notification' } }),
+    assistant([{ type: 'text', text: 'I will fix session.ts first.' }, { type: 'tool_use', id: 'a', name: 'Edit', input: { file_path: join(repo, 'src/session.ts') } }]),
+    assistant([{ type: 'tool_use', id: 'b', name: 'Bash', input: { command: 'npm test' } }]),
+    user([{ type: 'tool_result', tool_use_id: 'b', is_error: true, content: '2 failing: redirect.test.ts' }]),
+    assistant([{ type: 'text', text: 'Two tests still fail in redirect.test.ts.' }]),
+    assistant([{ type: 'text', text: 'You have hit your limit' }], { isApiErrorMessage: true, error: 'rate_limit' }),
+  ]);
+
+const hitLimit = () =>
+  runHook('claude', { hook_event_name: 'StopFailure', error: 'rate_limit', session_id: 's1', transcript_path: claudeFile(), cwd: repo, last_assistant_message: 'API Error' });
+const start = (client: 'claude' | 'codex', cwd: string, source = 'startup') =>
+  runHook(client, { hook_event_name: 'SessionStart', session_id: 'n', cwd, source });
+
+test('Claude limit is handed to Codex in the same project', () => {
+  hitLimit();
+  assert.equal(list()[0]!.status, 'limit');
+  const out = start('codex', join(repo, 'src'))!;
+  const text = out.hookSpecificOutput.additionalContext;
+  for (const s of ['no localStorage', 'Two tests still fail', 'src/session.ts', '2 failing', 'usage limit']) assert.match(text, new RegExp(s));
+  assert.doesNotMatch(text, /hidden note|task-notification|API Error|hit your limit/);
+  assert.match(out.systemMessage!, /Say "continue"/);
+});
+
+test('another worktree of the same repository also matches', () => {
+  hitLimit();
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x']);
+  const wt = join(dir, 'wt');
+  execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', wt, '-b', 'other']);
+  const text = start('codex', wt)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /Two tests still fail/);
+  assert.match(text, /different folder/);
+});
+
+test('elsewhere only a short list is shown, and load_work gives the rest', () => {
+  hitLimit();
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const text = start('codex', other)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /\[claude-s1\]/);
+  assert.doesNotMatch(text, /Two tests still fail/);
+  const res: any = handle({ id: 1, method: 'tools/call', params: { name: 'load_work', arguments: { id: 'claude-s1' } } }, 'codex', other);
+  assert.match(res.result.content[0].text, /Two tests still fail/);
+  assert.match(res.result.content[0].text, /different folder/);
+});
+
+test('nothing is loaded for resumed sessions, the same client, or once the other client has taken over', () => {
+  runHook('claude', { hook_event_name: 'Stop', session_id: 's1', transcript_path: claudeFile(), cwd: repo });
+  assert.equal(start('codex', repo, 'resume'), null);
+  hitLimit();
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'c1', cwd: repo, prompt: 'continue' });
+  const again = start('codex', repo)!;
+  assert.equal(again.systemMessage, undefined);
+  assert.match(start('claude', repo)!.systemMessage!, /from Codex/);
+});
+
+test('Codex sessions are read, including the usage limit', () => {
+  const ev = (payload: object) => ({ type: 'event_msg', payload });
+  const p = jsonl('codex.jsonl', [
+    { type: 'session_meta', payload: { cwd: repo, source: 'vscode' } },
+    ev({ type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: 'Add a cart page' }] } }),
+    ev({ type: 'user_message', message: 'Add a cart page' }),
+    ev({ type: 'item_completed', item: { type: 'FileChange', changes: { [join(repo, 'cart.ts')]: { type: 'add' } } } }),
+    ev({ type: 'item_completed', item: { type: 'CommandExecution', command: ['/bin/zsh', '-lc', 'npm test'], exit_code: 1, aggregated_output: 'cart fails' } }),
+    ev({ type: 'item_completed', item: { type: 'AgentMessage', content: [{ type: 'Text', text: 'Cart page added.' }] } }),
+    ev({ type: 'token_count', rate_limits: { primary: { used_percent: 100 } } }),
+  ]);
+  runHook('codex', { hook_event_name: 'Stop', session_id: 'c1', transcript_path: p, cwd: repo });
+  const c = list()[0]!;
+  assert.deepEqual([c.status, c.requests, c.replies, c.commands[0]!.command], ['limit', ['Add a cart page'], ['Cart page added.'], 'npm test']);
+  assert.match(start('claude', repo)!.hookSpecificOutput.additionalContext, /cart fails/);
+});
+
+test('internal Codex sessions are not saved', () => {
+  const p = jsonl('g.jsonl', [
+    { type: 'session_meta', payload: { source: { subagent: { other: 'guardian' } } } },
+    { type: 'event_msg', payload: { type: 'user_message', message: 'review this' } },
+  ]);
+  runHook('codex', { hook_event_name: 'Stop', session_id: 'g', transcript_path: p, cwd: repo });
+  assert.equal(list().length, 0);
+});
+
+test('secrets are hidden and files are private', () => {
+  const key = 'sk-ant-' + 'a1B2'.repeat(8);
+  runHook('claude', { hook_event_name: 'UserPromptSubmit', session_id: 's2', cwd: repo, prompt: `use ${key} and DB_PASSWORD=hunter22 at postgres://me:pw123@db/x` });
+  const file = join(dir, 'data/work/claude-s2.json');
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /a1B2|hunter22|pw123/);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(redact('the token count is 5 and max_tokens is fine'), 'the token count is 5 and max_tokens is fine');
+});
+
+test('the text stays within its budget', () => {
+  const long = 'word '.repeat(5000);
+  const p = jsonl('l.jsonl', Array.from({ length: 20 }, (_, i) => [user(`${i} ${long}`), assistant([{ type: 'text', text: `${i} ${long}` }])]).flat());
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'l', transcript_path: p, cwd: repo });
+  const text = renderWork(list()[0]!, repo);
+  assert.ok(text.length <= 7500, String(text.length));
+  assert.match(text, /19 word/);
+});
+
+test('pause stops saving and loading', () => {
+  hitLimit();
+  setPaused(true);
+  assert.equal(start('codex', repo), null);
+  setPaused(false);
+  assert.ok(start('codex', repo));
+});
+
+test('setup keeps other hooks, does not duplicate, and undoes itself', () => {
+  const mine = { theme: 'dark', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } };
+  const once = withHooks(mine, 'claude', '/x/cli.js', '/n');
+  assert.deepEqual(withHooks(once, 'claude', '/x/cli.js', '/n'), once);
+  assert.equal(once.hooks.Stop.length, 2);
+  assert.deepEqual(withoutHooks(once), mine);
+});
+
+test('a broken hook call never fails the client', () => {
+  const r = spawnSync(process.execPath, ['src/cli.ts', 'hook', 'claude'], { input: 'not json', encoding: 'utf8', env: process.env });
+  assert.deepEqual([r.status, r.stdout], [0, '']);
+});
+
+test('only the start and end of a huge session file are read', () => {
+  const p = join(dir, 'big');
+  writeFileSync(p, 'first\n' + 'x'.repeat(1000) + '\nlast');
+  assert.equal(readEnds(p, 5, 4), 'first\nlast');
+  assert.equal(readEnds(p).length, 1011);
+});
+
+test('the original goal survives a handoff there and back', () => {
+  hitLimit();
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'c1', cwd: repo, prompt: 'ok, continue' });
+  runHook('codex', { hook_event_name: 'Stop', session_id: 'c1', cwd: repo, last_assistant_message: 'Redirect fixed, docs left.' });
+  const c = list()[0]!;
+  assert.equal(c.status, 'turn_done');
+  assert.match(c.title, /Fix the login redirect/);
+  const text = start('claude', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /no localStorage/);
+  assert.match(text, /docs left/);
+});
+
+test('an unrelated first request is not linked to older work', () => {
+  hitLimit();
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'c1', cwd: repo, prompt: 'Add a dark theme' });
+  assert.equal(list()[0]!.origin, undefined);
+});
+
+test('a long session keeps its real progress, not the small talk after it', () => {
+  const report = 'The prototype works. Not tested yet: the desktop apps. ' + 'Details. '.repeat(60);
+  const tool = (i: number) => assistant([{ type: 'tool_use', id: `t${i}`, name: 'Bash', input: { command: 'ls' } }]);
+  const p = jsonl('long.jsonl', [
+    user('Build a sync tool'),
+    assistant([{ type: 'text', text: 'Some name ideas. '.repeat(100) }]),
+    user('Start prototype'),
+    ...Array.from({ length: 12 }, (_, i) => tool(i)),
+    assistant([{ type: 'text', text: report }]),
+    ...Array.from({ length: 6 }, (_, i) => [user(`pasted output ${i}`), assistant([{ type: 'text', text: `That is the old output, all fine ${i}.` }])]).flat(),
+  ]);
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'long', transcript_path: p, cwd: repo });
+  const text = start('codex', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /Not tested yet: the desktop apps/);
+  assert.match(text, /all fine 5/);
+});
+
+test('work done in another repository through shell commands is found', () => {
+  // Folders under the system temp folder are ignored on purpose, so use this repository.
+  const here = process.cwd();
+  const cmd = (command: string) => ({ command, failed: false });
+  const found = otherFolders([cmd(`cd ${here}/src && ls`), cmd(`echo hi; cd "${here}"\nnpm test`), cmd(`cd ${repo} && ls`), cmd(`cd ${repo} && ls`)], [], 'opened-elsewhere');
+  assert.deepEqual(found.map((f) => f.root), [here]);
+  assert.deepEqual(otherFolders([cmd(`cd ${here}`)], [], 'x'), []);
+
+  const p = jsonl('two.jsonl', [
+    user('Start prototype'),
+    ...[1, 2].map((i) => assistant([{ type: 'tool_use', id: `x${i}`, name: 'Bash', input: { command: `cd ${here}\nls` } }])),
+  ]);
+  runHook('claude', { hook_event_name: 'Stop', session_id: 'two', transcript_path: p, cwd: repo });
+  assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, new RegExp(`other projects.*\\n- .*${here}`));
+  assert.ok(start('codex', here)!.systemMessage, 'opening the other project loads it too');
+});
