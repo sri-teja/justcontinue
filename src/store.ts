@@ -11,6 +11,7 @@ export function dataDir(): string {
 
 const workDir = () => join(dataDir(), 'work');
 const pauseFile = () => join(dataDir(), 'paused');
+const pauseLog = () => join(dataDir(), 'pauses.json');
 
 export function checkpointId(client: Client, sessionId: string): string {
   return `${client}-${sessionId.replace(/[^A-Za-z0-9_-]/g, '')}`;
@@ -59,6 +60,27 @@ export const isPaused = () => existsSync(pauseFile());
 
 export function setPaused(paused: boolean): void {
   mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
-  if (paused) writeFileSync(pauseFile(), '');
-  else rmSync(pauseFile(), { force: true });
+  if (paused) {
+    if (!isPaused()) writeFileSync(pauseFile(), String(Date.now()), { mode: 0o600 });
+    return;
+  }
+  if (!isPaused()) return;
+  writeFileSync(pauseLog(), JSON.stringify(pausedTimes()), { mode: 0o600 });
+  rmSync(pauseFile(), { force: true });
+}
+
+/** Session files keep growing while we are paused, so what was said then must be skipped later too. */
+export function pausedTimes(now = Date.now()): [number, number][] {
+  let times: [number, number][] = [];
+  try {
+    times = JSON.parse(readFileSync(pauseLog(), 'utf8'));
+  } catch {
+    // Never paused before.
+  }
+  try {
+    times.push([Number(readFileSync(pauseFile(), 'utf8')) || now, now]);
+  } catch {
+    // Not paused now.
+  }
+  return times;
 }

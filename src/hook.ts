@@ -1,10 +1,10 @@
 import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLIENT_NAMES, type Client, type Session, type Status } from './types.ts';
-import { ago, asksToContinue, autoLoad, buildCheckpoint, originFrom, recent, renderList, renderWork } from './checkpoint.ts';
+import { ago, asksToContinue, autoLoad, buildCheckpoint, currentWork, originFrom, recent, renderList, renderWork } from './checkpoint.ts';
 import { findProject } from './project.ts';
 import { emptySession, readSession, userText } from './read.ts';
-import { checkpointId, dataDir, find, isPaused, list, save } from './store.ts';
+import { checkpointId, dataDir, find, isPaused, save } from './store.ts';
 
 interface HookInput {
   hook_event_name?: string;
@@ -30,7 +30,7 @@ export interface HookOutput {
 function onStart(client: Client, input: HookInput, cwd: string): HookOutput | null {
   // Resumed and compacted sessions already have their own history.
   if (input.source && !['startup', 'clear'].includes(input.source)) return null;
-  const all = list();
+  const all = currentWork();
   const project = findProject(cwd);
   const work = autoLoad(all, client, project.id);
   if (work) {
@@ -79,7 +79,7 @@ function onSave(client: Client, input: HookInput, cwd: string, status: Status): 
 
   let origin = saved?.origin;
   if (!saved && session.requests.length === 1 && asksToContinue(session.requests[0]!)) {
-    const earlier = autoLoad(list(), client, findProject(cwd).id);
+    const earlier = autoLoad(currentWork(), client, findProject(cwd).id);
     if (earlier) origin = originFrom(earlier);
   }
 

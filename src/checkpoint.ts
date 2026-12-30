@@ -1,7 +1,9 @@
+import { statSync } from 'node:fs';
 import { relative, isAbsolute } from 'node:path';
 import { CLIENT_NAMES, type Checkpoint, type Client, type Origin, type Session, type Status, type Turn } from './types.ts';
 import { changedFiles, findProject, otherFolders } from './project.ts';
-import { checkpointId } from './store.ts';
+import { readSession } from './read.ts';
+import { checkpointId, list } from './store.ts';
 import { clip, oneLine, redact } from './text.ts';
 
 const HOUR = 3_600_000;
@@ -82,6 +84,41 @@ export function ago(iso: string, now = Date.now()): string {
   if (min < 60) return `${min} min ago`;
   const h = Math.round(min / 60);
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+}
+
+/**
+ * A turn that was cut off (limit, crash, Esc) never told us it ended, but the session file has everything up to
+ * that point. Reads it again when it is newer than what we saved. Nothing is written, as that session may be live.
+ */
+export function refresh(c: Checkpoint): Checkpoint {
+  if (!c.transcript) return c;
+  const savedAt = Date.parse(c.updatedAt);
+  try {
+    if (statSync(c.transcript).mtimeMs <= savedAt) return c;
+    const session = readSession(c.client, c.transcript);
+    if (!session.lastAt || session.lastAt <= savedAt) return c;
+    return (
+      buildCheckpoint({
+        client: c.client,
+        sessionId: c.id.slice(c.client.length + 1),
+        cwd: c.cwd,
+        status: session.limitReached ? 'limit' : 'working',
+        session,
+        transcript: c.transcript,
+        ...(c.origin && { origin: c.origin }),
+        now: session.lastAt,
+      }) ?? c
+    );
+  } catch {
+    return c;
+  }
+}
+
+/** Saved work, newest first, with the latest few brought up to date. */
+export function currentWork(now = Date.now(), max = 3): Checkpoint[] {
+  return list(now)
+    .map((c, i) => (i < max && now - Date.parse(c.updatedAt) < 48 * HOUR ? refresh(c) : c))
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 const STATUS_TEXT: Record<Status, string> = {

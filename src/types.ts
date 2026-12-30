@@ -42,11 +42,13 @@ export interface Session {
   commands: Command[];
   plan: PlanStep[];
   limitReached: boolean;
+  /** When something last happened in the conversation, in milliseconds. */
+  lastAt?: number;
   /** Started by the client itself (a reviewer or helper), not by the user. */
   internal: boolean;
 }
 
-export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns'> {
+export interface Checkpoint extends Omit<Session, 'limitReached' | 'internal' | 'turns' | 'lastAt'> {
   version: 1;
   id: string;
   client: Client;

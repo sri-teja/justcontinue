@@ -214,3 +214,41 @@ test('work done in another repository through shell commands is found', () => {
   assert.match(start('codex', repo)!.hookSpecificOutput.additionalContext, new RegExp(`other projects.*\\n- .*${here}`));
   assert.ok(start('codex', here)!.systemMessage, 'opening the other project loads it too');
 });
+
+const at = (ms: number) => ({ timestamp: new Date(Date.now() + ms).toISOString() });
+
+test('a turn that was cut off is read again when the next client opens', () => {
+  const rows = [user('Fix the parser', at(-9000))];
+  const p = jsonl('cut.jsonl', rows);
+  runHook('claude', { hook_event_name: 'UserPromptSubmit', session_id: 'cut', transcript_path: p, cwd: repo, prompt: 'Fix the parser' });
+  jsonl('cut.jsonl', [...rows, assistant([{ type: 'text', text: 'Found it: the bug is in tokenize().' }], at(1000))]);
+  const text = start('codex', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /bug is in tokenize/);
+  assert.match(text, /middle of a turn/);
+});
+
+test('a Codex limit is noticed even if no hook ran', () => {
+  const ev = (payload: object, ms: number) => ({ type: 'event_msg', payload, ...at(ms) });
+  const rows = [ev({ type: 'user_message', message: 'Add a cart page' }, -9000)];
+  const p = jsonl('cx.jsonl', rows);
+  runHook('codex', { hook_event_name: 'UserPromptSubmit', session_id: 'cx', transcript_path: p, cwd: repo, prompt: 'Add a cart page' });
+  jsonl('cx.jsonl', [...rows, ev({ type: 'token_count', rate_limits: { primary: { used_percent: 100 } } }, 1000)]);
+  assert.match(start('claude', repo)!.hookSpecificOutput.additionalContext, /usage limit/);
+});
+
+test('what was said while paused is never picked up later', async () => {
+  const p = jsonl('pz.jsonl', [user('Public task', at(-9000))]);
+  const stop = () => runHook('claude', { hook_event_name: 'Stop', session_id: 'pz', transcript_path: p, cwd: repo });
+  stop();
+  setPaused(true);
+  const secret = user('Private salary talk', at(0));
+  await new Promise((r) => setTimeout(r, 20));
+  setPaused(false);
+  await new Promise((r) => setTimeout(r, 5));
+  jsonl('pz.jsonl', [user('Public task', at(-9000)), secret, assistant([{ type: 'text', text: 'Public answer' }], at(1000))]);
+  const text = start('codex', repo)!.hookSpecificOutput.additionalContext;
+  assert.match(text, /Public answer/);
+  assert.doesNotMatch(text, /salary/);
+  stop();
+  assert.doesNotMatch(readFileSync(join(dir, 'data/work/claude-pz.json'), 'utf8'), /salary/);
+});

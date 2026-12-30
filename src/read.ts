@@ -1,5 +1,6 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import type { Client, Command, PlanStep, Session } from './types.ts';
+import { pausedTimes } from './store.ts';
 import { clipStart } from './text.ts';
 
 type Obj = Record<string, any>;
@@ -23,11 +24,15 @@ export function readEnds(path: string, head = 2 * MB, tail = 30 * MB): string {
 }
 
 function* rows(path: string): Generator<Obj> {
+  const paused = pausedTimes();
   for (const line of readEnds(path).split('\n')) {
     if (!line) continue;
     try {
       const row = JSON.parse(line);
-      if (row && typeof row === 'object') yield row;
+      if (!row || typeof row !== 'object') continue;
+      const at = paused.length ? Date.parse(row.timestamp) : NaN;
+      if (paused.some(([from, to]) => at >= from && at <= to)) continue;
+      yield row;
     } catch {
       // The client may still be writing the last line.
     }
@@ -96,6 +101,7 @@ function readClaude(path: string): Session {
   for (const row of rows(path)) {
     if (row.type === 'custom-title' && row.customTitle) s.title = String(row.customTitle);
     if (row.isSidechain) continue;
+    if (row.type === 'user' || row.type === 'assistant') s.lastAt = Date.parse(row.timestamp) || s.lastAt;
 
     if (row.type === 'user') {
       const content = row.message?.content;
@@ -170,6 +176,7 @@ function readCodex(path: string): Session {
       }
     }
     if (row.type !== 'event_msg') continue;
+    if (p.type !== 'thread_settings_applied') s.lastAt = Date.parse(row.timestamp) || s.lastAt;
 
     if (p.type === 'task_started') s.limitReached = false;
     if (p.type === 'user_message') pushNew(legacy.requests, userText(String(p.message ?? '')));

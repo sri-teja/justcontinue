@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
-import { renderList, renderWork } from './checkpoint.ts';
+import { currentWork, renderList, renderWork } from './checkpoint.ts';
 import { logError, runHook } from './hook.ts';
 import { serve } from './mcp.ts';
 import { describe, findClients, install, uninstall } from './setup.ts';
-import { dataDir, isPaused, list, setPaused } from './store.ts';
+import { dataDir, isPaused, setPaused } from './store.ts';
 import type { Client } from './types.ts';
 
 const HELP = `justcontinue: hit your limit in one coding agent, continue in another.
@@ -62,10 +62,10 @@ async function main(): Promise<void> {
     }
     case 'status': {
       if (isPaused()) console.log('Paused. Run "justcontinue resume" to start again.');
-      return console.log(renderList(list().slice(0, 10)) || 'No saved work yet.');
+      return console.log(renderList(currentWork().slice(0, 10)) || 'No saved work yet.');
     }
     case 'show': {
-      const work = list().find((c) => c.id === args[0]);
+      const work = currentWork().find((c) => c.id === args[0]);
       if (!work) throw new Error('No saved work with that id. Run "justcontinue status".');
       return console.log(renderWork(work, work.root));
     }
