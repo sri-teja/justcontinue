@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Justcontinue: switch coding agents without explaining again</title>
-<meta name="description" content="Hit your limit in Claude Code? Open Codex and say continue. Your unfinished work moves with you. Free, open source and local.">
+<meta name="description" content="Claude Code ran out? Open Codex, say continue, and it picks up where Claude stopped. Free, open source and local.">
 <meta property="og:title" content="Hit your limit? Just continue.">
 <meta property="og:description" content="Move unfinished work between Claude Code and Codex. Free, open source and local.">
 <meta property="og:url" content="https://sri-teja.github.io/justcontinue/">
@@ -16,18 +16,18 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2">
-<script src="copy.js" defer></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script src="copy.js?v=2" defer></script>
 </head>
 <body>
 <header class="wrap bar">
   <a class="brand" href="./"><img src="favicon.svg" alt="" width="26" height="26">Justcontinue</a>
-  <a href="https://github.com/sri-teja/justcontinue">GitHub</a>
+  <a class="star" href="https://github.com/sri-teja/justcontinue" aria-label="Star Justcontinue on GitHub"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.600l1.900 4 4.400.5-3.300 3 .9 4.300L8 11.200l-3.900 2.200.9-4.300-3.300-3 4.400-.5z"/></svg><i>Star<b> on GitHub</b></i></span><span id="star-count" hidden></span></a>
 </header>
 <main>
   <section class="wrap hero">
-    <h1>Hit your limit?<br>Just continue.</h1>
-    <p class="lead">When Claude Code runs out, open Codex and say “continue”. Your unfinished work is already there. It works the other way round too.</p>
+    <h1>Claude Code ran out?<br>Continue in Codex.</h1>
+    <p class="lead">Say “continue” and Codex picks up where Claude stopped. No explaining it all again. Works both ways.</p>
     <div class="cmd"><code>npx justcontinue init</code><button type="button" data-copy="npx justcontinue init">Copy</button></div>
     <p class="small">Free and open source. Needs Node 22.18 or newer.</p>
   </section>
@@ -36,8 +36,8 @@
     <div class="stage">
       <figure class="term">
         <figcaption><i class="dot peach"></i>Claude Code</figcaption>
-        <p class="you">Build slugify with tests. German ß becomes ss. Never cut a word in half.</p>
-        <p>23 of 25 tests pass. Left to do: the maxLength rule.</p>
+        <p class="you">Add search and filters to my shop</p>
+        <p>Search works. Starting on the filters…</p>
         <p class="limit">Usage limit reached</p>
       </figure>
       <svg class="pass" viewBox="0 0 150 130" aria-hidden="true">
@@ -53,11 +53,11 @@
       <figure class="term next">
         <figcaption><i class="dot sky"></i>Codex</figcaption>
         <p class="you">continue</p>
-        <p>The last run passed 23 of 25 tests. I’ll check the maxLength cases against your word-dropping rule.</p>
-        <p class="ok">All 25 tests pass</p>
+        <p>Search is already done. I’ll add the filters.</p>
+        <p class="ok">Search and filters done</p>
       </figure>
     </div>
-    <p class="small note">From a real test, shortened. The limit was simulated.</p>
+    <p class="small note">An example of a switch.</p>
   </section>
 
   <section class="wrap block">
