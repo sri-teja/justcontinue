@@ -1,6 +1,6 @@
 # Justcontinue
 
-![Claude Code stops at its usage limit. In Codex, the user types "continue" and the work is finished.](https://raw.githubusercontent.com/sri-teja/justcontinue/main/site/og.png?v=2)
+![Claude Code stops at its usage limit. In Codex, the user types "continue" to pick the work up.](https://raw.githubusercontent.com/sri-teja/justcontinue/main/site/og.png?v=3)
 
 Hit your limit in Claude Code? Open Codex and say **continue**. It works the other way round too.
 
