@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script src="copy.js?v=2" defer></script>
 </head>
 <body>
@@ -27,9 +27,9 @@
 <main>
   <section class="wrap hero">
     <h1>Claude Code ran out?<br>Continue in Codex.</h1>
-    <p class="lead">Say “continue” and Codex picks up where Claude stopped. No explaining it all again. Works both ways.</p>
+    <p class="lead">Just say “continue”. It knows where you stopped.</p>
     <div class="cmd"><code>npx justcontinue init</code><button type="button" data-copy="npx justcontinue init">Copy</button></div>
-    <p class="small">Free and open source. Needs Node 22.18 or newer.</p>
+    <p class="small">Free and open source. macOS, Node 22.18+</p>
   </section>
 
   <section class="wrap" aria-label="Example of a switch">
@@ -43,12 +43,12 @@
       <svg class="pass" viewBox="0 0 150 130" aria-hidden="true">
         <path d="M6 96C34 122 104 122 138 78" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8"/>
         <path d="M125 80l14-4 1 15" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <g transform="rotate(-8 75 52)">
+        <g class="noted"><g transform="rotate(-8 75 52)">
           <rect x="38" y="10" width="74" height="86" rx="9" fill="#e4f222" stroke="#141414" stroke-width="2.5"/>
           <path d="M51 30l4 4 8-9M51 50l4 4 8-9" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="57" cy="72" r="5" fill="#fff" stroke="#141414" stroke-width="2.5"/>
           <path d="M72 30h26M72 50h20M72 72h26" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/>
-        </g>
+        </g></g>
       </svg>
       <figure class="term next">
         <figcaption><i class="dot sky"></i>Codex</figcaption>
@@ -57,11 +57,10 @@
         <p class="ok">Search and filters done</p>
       </figure>
     </div>
-    <p class="small note">An example of a switch.</p>
   </section>
 
   <section class="wrap block">
-    <h2>One setup, then one word</h2>
+    <h2>How it works</h2>
     <ol class="steps">
       <li class="butter">
         <svg viewBox="0 0 280 150" aria-hidden="true">
@@ -72,8 +71,8 @@
           <circle cx="140" cy="126" r="19" fill="#e4f222" stroke="#332606" stroke-width="2.5"/>
           <path d="M132 126l6 6 11-12" fill="none" stroke="#332606" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <h3>Set it up once</h3>
-        <p>It finds Claude Code and Codex, shows what it will change, and asks first. Codex also has you approve its hooks.</p>
+        <h3>1. Set up once</h3>
+        <p>One command connects both.</p>
       </li>
       <li class="mint">
         <svg viewBox="0 0 280 150" aria-hidden="true">
@@ -86,8 +85,8 @@
           <circle cx="104" cy="100" r="6" fill="#e4f222" stroke="#153007" stroke-width="2.5"/>
           <path d="M124 48h38M124 72h28M124 100h34" stroke="#153007" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
-        <h3>Work as usual</h3>
-        <p>A short note is saved after every turn. Turns cut off by a limit or a crash are picked up too.</p>
+        <h3>2. Work as usual</h3>
+        <p>Notes save by themselves.</p>
       </li>
       <li class="sky">
         <svg viewBox="0 0 280 150" aria-hidden="true">
@@ -97,8 +96,8 @@
           <circle cx="205" cy="68" r="15" fill="#e4f222" stroke="#0a2641" stroke-width="2.5"/>
           <path d="M205 76V61m-6 6l6-6 6 6" fill="none" stroke="#0a2641" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <h3>Switch and say “continue”</h3>
-        <p>Open the other one in the same project. From any other folder, name the task: “continue the login fix”.</p>
+        <h3>3. Say “continue”</h3>
+        <p>Claude to Codex, or back.</p>
       </li>
     </ol>
   </section>
@@ -106,10 +105,10 @@
   <section class="wrap block">
     <h2>What moves with you</h2>
     <ul class="moves">
-      <li class="lavender"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 8h28a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H24l-10 8v-8h-4a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#fff"/><path d="M14 17h20M14 25h12"/></svg>What you asked for, and the rules you set</li>
-      <li class="mint"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="34" height="37" rx="6" fill="#fff"/><path d="M14 18l3 3 6-7M28 19h7M14 32h.01M20 32h15"/></svg>What’s done and what’s left</li>
-      <li class="peach"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="6" fill="#fff"/><path d="M5 17h38M19 24l9 9m0-9l-9 9"/></svg>Commands that failed, and why</li>
-      <li class="rose"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14a5 5 0 0 1 5-5h9l5 6h14a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" fill="#fff"/><path d="M24 22v11M18.500 27.500h11"/></svg>Files that changed, in every project it touched</li>
+      <li class="lavender"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 8h28a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H24l-10 8v-8h-4a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5z" fill="#fff"/><path d="M14 17h20M14 25h12"/></svg>Your request</li>
+      <li class="mint"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="34" height="37" rx="6" fill="#fff"/><path d="M14 18l3 3 6-7M28 19h7M22 32h13"/><circle cx="16.500" cy="32" r="2.500"/></svg>Done and to do</li>
+      <li class="peach"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="38" height="32" rx="6" fill="#fff"/><path d="M5 17h38M19 24l9 9m0-9l-9 9"/></svg>What failed</li>
+      <li class="rose"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14a5 5 0 0 1 5-5h9l5 6h14a5 5 0 0 1 5 5v15a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" fill="#fff"/><path d="M24 22v11M18.500 27.500h11"/></svg>Changed files</li>
     </ul>
   </section>
 
@@ -126,27 +125,26 @@
       </g>
     </svg>
     <div class="prose">
-      <h2>Your chats stay yours</h2>
-      <p>Notes are kept on your computer and deleted after 14 days. Justcontinue has no server, account or analytics.</p>
-      <p>The client you switch to sends the notes to its own AI provider, like the rest of your chat. If that’s not OK for a project, leave it out:</p>
-      <pre><code>npx justcontinue ignore ~/work</code></pre>
-      <p>Common key formats are hidden before saving, but that can’t catch everything.</p>
+      <h2>Saved on your computer</h2>
+      <ul class="ticks">
+        <li>No account</li>
+        <li>No Justcontinue server</li>
+        <li>Notes deleted after 14 days</li>
+      </ul>
     </div>
     </div>
   </section>
 
   <section class="wrap split">
-    <h2>Good to know</h2>
-    <dl class="faq">
-      <dt>Will it start working on its own?</dt>
-      <dd>No. The next client gets the notes and waits until you ask.</dd>
-      <dt>Does it use up my plan?</dt>
-      <dd>Saving uses no AI. The next client reads up to about 2,000 tokens of notes when it opens.</dd>
-      <dt>Where does it work?</dt>
-      <dd>It’s tested on macOS with the Claude Code and Codex command-line tools. The desktop apps, Linux and Windows still need testing.</dd>
-      <dt>How do I remove it?</dt>
-      <dd>Run <code>npx justcontinue uninstall</code>. Your other settings stay as they were.</dd>
-    </dl>
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Does it start working on its own?</summary><p>No. It waits until you ask.</p></details>
+      <details><summary>Does it use up my plan?</summary><p>Saving uses no AI. Opening the other tool adds up to about 2,000 tokens of notes.</p></details>
+      <details><summary>Who can see my notes?</summary><p>The tool you switch to sends them to its own AI provider, like the rest of your chat. Common key formats are hidden first, but that can’t catch everything. To leave a folder out, run <code>npx justcontinue ignore ~/work</code>.</p></details>
+      <details><summary>Do I have to open the same folder?</summary><p>No. From another folder, name the task: “continue the login fix”.</p></details>
+      <details><summary>Where does it work?</summary><p>It’s tested on macOS with the Claude Code and Codex command-line tools. The desktop apps, Linux and Windows still need testing.</p></details>
+      <details><summary>How do I remove it?</summary><p>Run <code>npx justcontinue uninstall</code>. Your other settings stay as they were.</p></details>
+    </div>
   </section>
 </main>
 <footer class="wrap"><p>MIT licensed. An independent project, not affiliated with Anthropic, OpenAI or Continue.</p></footer>
