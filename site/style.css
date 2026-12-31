@@ -6,7 +6,7 @@ body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,system-ui,sa
 a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
 h1,h2,h3,p,ol,ul,dl,dd,figure,pre{margin:0}
-h1{font-size:clamp(26px,9.3vw,76px);line-height:1.04;font-weight:400;letter-spacing:-.045em}
+h1{font-size:clamp(26px,8.6vw,60px);line-height:1.08;font-weight:400;letter-spacing:-.045em}
 h2{font-size:clamp(26px,3.2vw,34px);line-height:1.15;font-weight:400;letter-spacing:-.03em;text-wrap:balance}
 h3{font-size:20px;font-weight:550;letter-spacing:-.01em}
 code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
